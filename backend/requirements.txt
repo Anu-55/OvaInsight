@@ -7,3 +7,5 @@ shap
 numpy
 pydantic
 openpyxl
+google-genai
+python-dotenv
