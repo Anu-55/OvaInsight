@@ -1,18 +1,28 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional
+from functools import lru_cache
+from time import perf_counter
+from io import BytesIO
+
 import joblib
 import numpy as np
 import pandas as pd
 import os
+import re
+
 from dotenv import load_dotenv
 from google import genai
+from gtts import gTTS
 
 load_dotenv()
 
-app = FastAPI(title="OvaInsight API", version="2.0")
+app = FastAPI(
+    title="OvaInsight API",
+    version="2.0"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,6 +51,7 @@ try:
 
 except Exception as e:
     print(f"Model load warning: {e}")
+
     lifestyle_model = None
     lifestyle_features = None
     clinical_model = None
@@ -157,6 +168,7 @@ def get_government_schemes(age: int, category: str):
                 "Maternal healthcare support for eligible beneficiaries."
             ),
         })
+
         schemes.append({
             "scheme_name": "Pradhan Mantri Matru Vandana Yojana (PMMVY)",
             "category": "Maternal Health",
@@ -187,7 +199,12 @@ def get_government_schemes(age: int, category: str):
     return schemes
 
 
-def generate_recommendations(category, contributors, data: LifestyleInput, bmi):
+def generate_recommendations(
+    category,
+    contributors,
+    data: LifestyleInput,
+    bmi
+):
     dominant = {c["feature"] for c in contributors}
 
     lifestyle = []
@@ -202,6 +219,7 @@ def generate_recommendations(category, contributors, data: LifestyleInput, bmi):
             "Include nuts and seeds as part of a balanced diet.",
             "Limit highly processed foods and sugary drinks.",
         ]
+
         monitoring.append(
             "Monitor weight and waist circumference periodically."
         )
@@ -217,6 +235,7 @@ def generate_recommendations(category, contributors, data: LifestyleInput, bmi):
             "Track menstrual cycles and discuss persistent irregularity "
             "with a healthcare professional."
         )
+
         clinical.append(
             "Consult a gynaecologist if irregular cycles persist."
         )
@@ -278,8 +297,13 @@ def health():
     }
 
 
+# --------------------------------------------------
+# Lifestyle prediction
+# --------------------------------------------------
+
 @app.post("/predict/lifestyle")
 def predict_lifestyle(data: LifestyleInput):
+
     if lifestyle_model is None or lifestyle_features is None:
         raise HTTPException(
             status_code=503,
@@ -347,13 +371,19 @@ def predict_lifestyle(data: LifestyleInput):
         )[:5]
 
         behavioral_features = {
-            "Weight", "BMI", "Weight Gain",
-            "Fast Food", "Regular Exercise",
+            "Weight",
+            "BMI",
+            "Weight Gain",
+            "Fast Food",
+            "Regular Exercise",
         }
 
         clinical_features_set = {
-            "Skin Darkening", "Hair Growth", "Hair Loss",
-            "Pimples", "Cycle Length",
+            "Skin Darkening",
+            "Hair Growth",
+            "Hair Loss",
+            "Pimples",
+            "Cycle Length",
         }
 
         behavioral = [
@@ -368,7 +398,11 @@ def predict_lifestyle(data: LifestyleInput):
 
         clinical_adjustment = 0.0
 
-        if data.lh is not None and data.fsh is not None and data.fsh != 0:
+        if (
+            data.lh is not None
+            and data.fsh is not None
+            and data.fsh != 0
+        ):
             if data.lh / data.fsh > 2:
                 clinical_adjustment += 0.07
 
@@ -378,11 +412,18 @@ def predict_lifestyle(data: LifestyleInput):
         if data.fasting_sugar is not None and data.fasting_sugar > 100:
             clinical_adjustment += 0.05
 
-        refined_prob = min(lifestyle_prob + clinical_adjustment, 1.0)
+        refined_prob = min(
+            lifestyle_prob + clinical_adjustment,
+            1.0
+        )
+
         category = get_risk_category(refined_prob)
 
         recommendations = generate_recommendations(
-            category, contributors, data, bmi
+            category,
+            contributors,
+            data,
+            bmi
         )
 
         return {
@@ -397,15 +438,20 @@ def predict_lifestyle(data: LifestyleInput):
             "behavioral_metabolic_factors": behavioral,
             "clinical_sign_indicators": clinical_s,
             "government_schemes": get_government_schemes(
-                data.age, category
+                data.age,
+                category
             ),
         }
 
     except HTTPException:
         raise
+
     except Exception as e:
         print("Prediction error:", str(e))
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
 
 
 # --------------------------------------------------
@@ -433,12 +479,13 @@ LANGUAGE_INSTRUCTIONS = {
 
 @app.post("/chat")
 def chat_with_ovabot(data: ChatRequest):
+
     question = data.question.strip()
 
     if not question:
         raise HTTPException(
             status_code=400,
-            detail="Please enter a question.",
+            detail="Please enter a question."
         )
 
     language_name = LANGUAGE_NAMES.get(data.language)
@@ -446,7 +493,7 @@ def chat_with_ovabot(data: ChatRequest):
     if not language_name:
         raise HTTPException(
             status_code=400,
-            detail="Unsupported language.",
+            detail="Unsupported language."
         )
 
     api_key = os.getenv("GEMINI_API_KEY")
@@ -454,7 +501,7 @@ def chat_with_ovabot(data: ChatRequest):
     if not api_key:
         raise HTTPException(
             status_code=500,
-            detail="Gemini API key is missing from backend/.env",
+            detail="Gemini API key is missing from backend/.env"
         )
 
     prompt = f"""
@@ -489,7 +536,7 @@ Answer only in {language_name}.
 
         response = client.models.generate_content(
             model="gemini-2.5-flash",
-            contents=prompt,
+            contents=prompt
         )
 
         answer = (response.text or "").strip()
@@ -497,7 +544,7 @@ Answer only in {language_name}.
         if not answer:
             raise HTTPException(
                 status_code=502,
-                detail="The AI returned an empty answer.",
+                detail="The AI returned an empty answer."
             )
 
         return {
@@ -510,10 +557,127 @@ Answer only in {language_name}.
 
     except Exception as e:
         print("Gemini chatbot error:", str(e))
+
         raise HTTPException(
             status_code=502,
             detail=(
                 "Unable to generate an answer. "
                 "Check the Gemini API key, quota, and backend logs."
-            ),
+            )
+        )
+
+
+# --------------------------------------------------
+# Multilingual Audio API - UPDATED
+# --------------------------------------------------
+
+class AudioRequest(BaseModel):
+    text: str
+    language: str = "English"
+
+
+AUDIO_LANGUAGES = {
+    "English": "en",
+    "हिंदी": "hi",
+    "ಕನ್ನಡ": "kn",
+    "తెలుగు": "te",
+    "മലയാളം": "ml",
+    "தமிழ்": "ta",
+}
+
+
+# --------------------------------------------------
+# Audio generation with caching
+# --------------------------------------------------
+
+@lru_cache(maxsize=100)
+def create_audio(text: str, lang: str):
+
+    start = perf_counter()
+
+    tts = gTTS(
+        text=text,
+        lang=lang,
+        slow=False,
+        timeout=15
+    )
+
+    audio_buffer = BytesIO()
+
+    tts.write_to_fp(audio_buffer)
+
+    audio_data = audio_buffer.getvalue()
+
+    print(
+        f"Audio generated in "
+        f"{perf_counter() - start:.2f} seconds"
+    )
+
+    return audio_data
+
+
+# --------------------------------------------------
+# Audio endpoint
+# --------------------------------------------------
+
+@app.post("/audio")
+def generate_audio(data: AudioRequest):
+
+    text = data.text.strip()
+
+    lang = AUDIO_LANGUAGES.get(data.language)
+
+    if not text:
+        raise HTTPException(
+            status_code=400,
+            detail="No answer available."
+        )
+
+    if not lang:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported language."
+        )
+
+    try:
+        clean_text = re.sub(
+            r"[*#_`]",
+            "",
+            text
+        ).strip()
+
+        if not clean_text:
+            raise HTTPException(
+                status_code=400,
+                detail="No readable text available."
+            )
+
+        start = perf_counter()
+
+        audio_data = create_audio(
+            clean_text,
+            lang
+        )
+
+        print(
+            f"Audio request completed in "
+            f"{perf_counter() - start:.2f} seconds"
+        )
+
+        print("Audio cache:", create_audio.cache_info())
+
+        return StreamingResponse(
+            BytesIO(audio_data),
+            media_type="audio/mpeg"
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        print("Audio error:", str(e))
+
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to generate audio."
         )

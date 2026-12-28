@@ -4,7 +4,7 @@ const POSES = [
   {
     name:'Butterfly Pose', sanskrit:'Baddha Konasana', dur:'2–3 min', tag:'Hormonal',
     tc:'#880E4F', tb:'#F9D0DC',
-    img:'https://fitfabguide.com/wp-content/uploads/2024/06/dz_personal-34_11zon.jpg',
+    img:'https://www.yogabear.org/wp-content/uploads/2022/03/Butterfly-pose-Yoga.jpeg',
     benefit:'Stimulates the ovaries and reproductive organs, improves pelvic blood circulation, and reduces menstrual discomfort and cramps.',
     steps:['Sit upright on a mat with your spine straight','Bend your knees and bring the soles of your feet together','Hold your feet gently with both hands','Gently flap your knees up and down like butterfly wings','For the last minute, hold still and breathe deeply into your lower belly'],
     tip:'Place a folded blanket under your hips if your knees do not comfortably reach the floor.'
