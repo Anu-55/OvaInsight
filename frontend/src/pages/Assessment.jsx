@@ -730,4 +730,3 @@ export default function Assessment({ onResult, onAddHistory }) {
     </div>
   );
 }
-}
