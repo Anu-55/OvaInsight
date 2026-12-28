@@ -24,11 +24,18 @@ app = FastAPI(
     version="2.0"
 )
 
+# --------------------------------------------------
+# CORS Configuration - UPDATED FOR VERCEL
+# --------------------------------------------------
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://ova-insight.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -95,8 +102,10 @@ class ChatRequest(BaseModel):
 def get_risk_category(prob: float) -> str:
     if prob < 0.33:
         return "Low"
+
     if prob < 0.66:
         return "Moderate"
+
     return "High"
 
 
@@ -137,6 +146,10 @@ def get_category_recommendation(cat):
         ),
     }[cat]
 
+
+# --------------------------------------------------
+# Government schemes
+# --------------------------------------------------
 
 def get_government_schemes(age: int, category: str):
     schemes = []
@@ -198,6 +211,10 @@ def get_government_schemes(age: int, category: str):
 
     return schemes
 
+
+# --------------------------------------------------
+# Personalized recommendations
+# --------------------------------------------------
 
 def generate_recommendations(
     category,
@@ -367,7 +384,7 @@ def predict_lifestyle(data: LifestyleInput):
         contributors = sorted(
             contributors_raw,
             key=lambda x: x["percentage"],
-            reverse=True,
+            reverse=True
         )[:5]
 
         behavioral_features = {
@@ -448,6 +465,7 @@ def predict_lifestyle(data: LifestyleInput):
 
     except Exception as e:
         print("Prediction error:", str(e))
+
         raise HTTPException(
             status_code=500,
             detail=str(e)
@@ -501,7 +519,7 @@ def chat_with_ovabot(data: ChatRequest):
     if not api_key:
         raise HTTPException(
             status_code=500,
-            detail="Gemini API key is missing from backend/.env"
+            detail="Gemini API key is missing from backend environment."
         )
 
     prompt = f"""
@@ -568,7 +586,7 @@ Answer only in {language_name}.
 
 
 # --------------------------------------------------
-# Multilingual Audio API - UPDATED
+# Multilingual Audio API
 # --------------------------------------------------
 
 class AudioRequest(BaseModel):
