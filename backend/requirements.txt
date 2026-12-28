@@ -9,3 +9,5 @@ pydantic
 openpyxl
 google-genai
 python-dotenv
+gTTS
+python-dotenv
