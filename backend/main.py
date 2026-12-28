@@ -333,8 +333,16 @@ def predict_lifestyle(data: LifestyleInput):
             columns=lifestyle_features,
         )
 
+        # Measure ML prediction execution time
+        start_prediction = perf_counter()
+
         lifestyle_prob = float(
             lifestyle_model.predict_proba(input_df)[0][1]
+        )
+
+        print(
+            f"ML Prediction Time: "
+            f"{perf_counter() - start_prediction:.4f} seconds"
         )
 
         feature_display = [
@@ -568,7 +576,7 @@ Answer only in {language_name}.
 
 
 # --------------------------------------------------
-# Multilingual Audio API - UPDATED
+# Multilingual Audio API
 # --------------------------------------------------
 
 class AudioRequest(BaseModel):
